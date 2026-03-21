@@ -18,93 +18,264 @@ You will need to install PLINK and run the analyses. Please follow the OS-specif
 Before fitting any models, it is essential to understand the data. Use R or bash code to answer the following questions about the `gwa.qc.A1.fam`, `gwa.qc.A1.bim`, and `gwa.qc.A1.bed` files, available at the following Google Drive link: <https://drive.google.com/drive/folders/11meVqGCY5yAyI1fh-fAlMEXQt0VmRGuz?usp=drive_link>. Please download all three files from this link and place them in `02_activities/data/`.
 
 (i) Read the .fam file. How many samples does the dataset contain?
+```{r setup, include=FALSE}
+# Set up a consistent path for all chunks of code
+knitr::opts_knit$set(root.dir = normalizePath("../../"))
+```
 
-```         
-# Your answer here...
+
+```{bash}
+cd 02_activities/data
+head gwa.qc.A1.fam
+wc -l gwa.qc.A1.fam      
+```
+```
+# answer is 4000
 ```
 
 (ii) What is the 'variable type' of the response variable (i.e.Continuous or binary)?
 
-```         
-# Your answer here...
+```
+# Continuous
 ```
 
 (iii) Read the .bim file. How many SNPs does the dataset contain?
 
-```         
-# Your answer here...
+```{bash}
+cd 02_activities/data
+head gwa.qc.A1.bim
+wc -l gwa.qc.A1.bim  
+```
+```
+# Answer is 101083
 ```
 
 #### Question 2: Allele Frequency Estimation
 
 (i) Load the genotype matrix for SNPs rs1861, rs3813199, rs3128342, and rs11804831 using additive coding. What are the allele frequencies (AFs) for these four SNPs?
 
-```         
-# Your code here...
+```{bash, }
+# create snplist
+cd 02_activities/data
+cat snplist.txt
+```
+```{bash}
+ls ./02_activities/data
 ```
 
+
+```{bash}
+plink2 --bfile ./02_activities/data/gwa.qc.A1 \
+      --extract ./02_activities/data/snplist.txt \
+      --recode A \
+      --out ./02_activities/data/geno.additive
+```
+```{r}
+setwd("C:/Users/erand/OneDrive/Desktop/gen_data/02_activities/data")
+geno <- read.table("geno.additive.raw", header=TRUE)
+colnames(geno)
+```
+
+``` {r}
+AF <- colMeans(geno[,7:ncol(geno)], na.rm=TRUE)/2
+AF
+```
+
+```{r}
+# Create a data frame with allele frequencies
+AF_table <- data.frame(
+  SNP = names(AF),
+  Allele_Frequency = AF)
+
+# View the table
+print(AF_table)
+```
+
+
+```
+Answer
+ SNP Allele_Frequency
+rs3813199_G     0.9430874
+rs11804831_T    0.8456588
+rs3128342_C     0.6948789
+rs1861_C        0.9460141
+```
 (ii) What are the minor allele frequencies (MAFs) for these four SNPs?
 
-```         
-# Your code here...
+```  {r}       
+# Calculate MAFs
+MAF <- pmin(AF, 1 - AF)
+
+# create a table
+MAF_table <- data.frame(
+  SNP = names(MAF),
+  MAF = round(MAF, 3))
+
+# View
+print(MAF_table)
+```
+
+
+```
+Answer
+SNP   MAF
+rs3813199_G   0.057
+rs11804831_T  0.154
+rs3128342_C   0.305
+rs1861_C      0.054
 ```
 
 #### Question 3: Hardy–Weinberg Equilibrium (HWE) Test
 
 (i) Conduct the Hardy–Weinberg Equilibrium (HWE) test for all SNPs in the .bim file. Then, load the file containing the HWE p-value results and display the first few rows of the resulting data frame.
 
-```         
-# Your code here...
+```{bash,results='hide',message=FALSE, warning=FALSE}
+plink2 --bfile ./02_activities/data/gwa.qc.A1 --hardy --out ./02_activities/data/gwa.qc.A1.hwe
 ```
+
+```{r}
+setwd ("C:/Users/erand/OneDrive/Desktop/gen_data")
+
+# View HWE results
+hwe <- read.table("./02_activities/data/gwa.qc.A1.hwe.hardy")
+head(hwe)
+```
+
+```
+V1         V2 V3 V4   V5   V6  V7       V8       V9       V10
+1  1  rs3737728  G  A 1713 1841 428 0.462330 0.447932 0.0437892
+2  1  rs1320565  C  T 3368  589  19 0.148139 0.145262 0.2734290
+3  1  rs3813199  G  A 3531  428  12 0.107781 0.107347 1.0000000
+4  1 rs11804831  T  C 2820 1061  81 0.267794 0.261040 0.1133540
+5  1  rs3766178  T  C 2391 1378 214 0.345970 0.350629 0.4158770
+6  1  rs3128342  C  A 1927 1655 382 0.417508 0.424044 0.3302730
+```
+
 
 (ii) What are the HWE p-values for SNPs rs1861, rs3813199, rs3128342, and rs11804831?
 
-```         
-# Your code here...
+```{r}
+hwe[hwe$V2 %in% c('rs1861','rs3813199','rs3128342','rs11804831'), ]
 ```
+```
+Answer
+
+rs3813199  1.000000
+rs11804831 0.113354
+rs3128342  0.330273
+rs1861     0.274719
+
+```
+
 
 #### Question 4: Genetic Association Test
 
 (i) Conduct a linear regression to test the association between SNP rs1861 and the phenotype. What is the p-value?
 
-```         
-# Your code here...
+```{r,message=FALSE, warning=FALSE}
+colnames(geno)
+
+#Pick SNP rs1861
+table(geno$rs1861_C)
+```
+
+
+```{r}
+model <- lm(PHENOTYPE ~ rs1861_C, data = geno)
+summary(model)
+```
+
+```
+p value <2e-16
 ```
 
 (ii) How would you interpret the beta coefficient from this regression?
 
 ```         
-# Your answer here...
+We performed logistic regression to test the association between genotype (rs1861) and the phenotype. The regression coefficient for rs1861 is 0.97382 (p <2e-16), indicating that each additional copy of the allele is associated with increased odds of being a case. The significant p-value suggests evidence of an association between this SNP and the phenotype in our sample.
 ```
 
 (iii) Plot the scatterplot of phenotype versus the genotype of SNP rs1861. Add the regression line to the plot.
 
-```         
-# Your code here...
+ ```{r}
+model <- lm(PHENOTYPE ~ rs1861_C, data = geno)
+ ```
+
+
+
+```{r}
+library(ggplot2)
+
+ggplot(geno, aes(x = rs1861_C, y = PHENOTYPE)) +
+  geom_jitter(width = 0.1, height = 0, alpha = 0.5) +
+  geom_smooth(method = "lm", color = "blue") +
+  labs(title = "Phenotype vs Genotype (rs1861)",
+ x = "Genotype (rs1861_C)",
+ y = "Phenotype")
+
+# Save the ggplot as PNG
+ggsave("P1_plot.png", plot = last_plot(), width = 7, height = 5, units = "in")
 ```
+
+
+
+
+
 
 (iv) Convert the genotype coding for rs1861 to recessive coding.
 
-```         
-# Your code here...
+```{r}
+geno$rs1861_recessive <- ifelse(geno$rs1861_C == 2, 1, 0)
+
+# Check
+table(geno$rs1861_C, geno$rs1861_recessive)
+
 ```
+
+```{r}
+model_recessive <- lm(PHENOTYPE ~ rs1861_recessive, data = geno)
+summary(model_recessive)
+```
+
+
+
+
 
 (v) Conduct a linear regression to test the association between the recessive-coded rs1861 and the phenotype. What is the p-value?
 
-```         
-# Your code here...
+```{r}      
+model_recessive <- lm(PHENOTYPE ~ rs1861_recessive, data = geno)
+summary(model_recessive)
 ```
+```
+p-value: < 2.2e-16
+```
+
 
 (vi) Plot the scatterplot of phenotype versus the recessive-coded genotype of rs1861. Add the regression line to the plot.
 
-```         
-# Your code here...
+```{r}  
+library(ggplot2)
+
+
+ggplot(geno, aes(x = rs1861_recessive, y = PHENOTYPE)) +
+  geom_jitter(width = 0.1, alpha = 0.5, color = "blue") +  # scatter
+  geom_smooth(method = "lm", color = "red") +              # regression line
+  labs(
+    title = "Phenotype vs Recessive-coded Genotype (rs1861)",
+    x = "Recessive-coded genotype (0 = not homozygous, 1 = homozygous C)",
+    y = "Phenotype"
+  ) +
+  theme_minimal()
+
+# Save the ggplot as PNG
+ggsave("P2_plot.png", plot = last_plot(), width = 7, height = 5, units = "in")
 ```
 
 (vii) Which model fits better? Justify your answer.
 
 ```         
-# Your answer here...
+we compared the additive and recessive linear regression models. In the recessive model, genotype = 0 includes both 0 and 1 copy individuals, so the predicted phenotype is higher than for only 0 copy individuals. The additive model fits better (higher R-squared, lower residual error).
 ```
 
 ### Criteria
